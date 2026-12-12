@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rota EV & MatriculAZ (Matrícula / VIN): Hotel Atismar → MAR Shopping Algarve</title>
+  <!-- Leaflet CSS (Gratuito, sem API Key) -->
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <style>
+    :root {
+      --primary: #e82127;
+      --secondary: #2e7d32;
+      --accent: #0f172a;
+      --bg: #f4f6f8;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--accent);
+      line-height: 1.6;
+      padding: 20px;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+    header {
+      background: linear-gradient(135deg, #111827 0%, #1f2937 100%);
+      color: #fff;
+      padding: 24px 30px;
+    }
+    header h1 { font-size: 1.45rem; margin-bottom: 6px; }
+    header p { color: #d1d5db; font-size: 0.95rem; }
+
+    /* Secção API MatriculAZ (Matrícula ou VIN) */
+    .vehicle-panel {
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 20px 30px;
+    }
+    .vehicle-panel h2 {
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+      color: #0f172a;
+    }
+    .vehicle-panel small {
+      display: block;
+      color: #64748b;
+      margin-bottom: 12px;
+    }
+    .query-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .search-type-select {
+      height: 44px;
+      padding: 0 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-weight: 600;
+      background: #fff;
+      color: #0f172a;
+    }
+    .identifier-wrapper {
+      display: flex;
+      align-items: center;
+      border: 2px solid #1e293b;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #fff;
+      height: 44px;
+    }
+    .badge-prefix {
+      background: #003399;
+      color: #fff;
+      font-weight: bold;
+      font-size: 0.75rem;
+      padding: 0 10px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+    }
+    .badge-prefix.vin-mode {
+      background: #334155;
+    }
+    .identifier-wrapper input {
+      border: none;
+      outline: none;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      width: 215px;
+      padding: 0 10px;
+    }
+    .api-key-input {
+      height: 44px;
+      padding: 0 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      flex: 1;
+      min-width: 200px;
+    }
+    .btn-search {
+      height: 44px;
+      padding: 0 20px;
+      background: #0f172a;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-search:hover { background: #334155; }
+    .vehicle-result {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      font-size: 0.92rem;
+      display: none;
+    }
+    .vehicle-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .vehicle-item {
+      background: #f8fafc;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+    }
+    .vehicle-item span { display: block; font-size: 0.75rem; color: #64748b; }
+    .vehicle-item strong { font-size: 0.95rem; color: #0f172a; word-break: break-all; }
+
+    /* Métricas e Mapa */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 15px;
+      padding: 20px 30px;
+      background: #fff;
+      border-bottom: 1px solid #eee;
+    }
+    .metric-box {
+      text-align: center;
+      padding: 10px;
+      background: #f9fafb;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+    }
+    .metric-box span { display: block; font-size: 0.78rem; color: #6b7280; text-transform: uppercase; }
+    .metric-box strong { font-size: 1.15rem; color: var(--accent); }
+    #map {
+      width: 100%;
+      height: 420px;
+      z-index: 1;
+    }
+    .content { padding: 25px 30px; }
+    .content h2 { font-size: 1.15rem; margin-bottom: 14px; border-left: 4px solid var(--primary); padding-left: 10px; }
+    .steps { list-style: none; margin-bottom: 20px; }
+    .steps li {
+      padding: 10px 14px;
+      border-left: 2px solid #cbd5e1;
+      margin-left: 8px;
+      position: relative;
+    }
+    .steps li::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      background: var(--primary);
+      border-radius: 50%;
+      position: absolute;
+      left: -6px;
+      top: 16px;
+    }
+    .steps li.celeiro::before { background: var(--secondary); }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn-nav {
+      flex: 1;
+      min-width: 200px;
+      text-align: center;
+      padding: 12px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    .btn-gmaps { background: #1a73e8; color: #fff; }
+    .btn-waze { background: #33ccff; color: #000; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Rota EV: Hotel Atismar → Tesla Supercharger & Celeiro</h1>
+    <p>Mapa gratuito (sem APIs de mapas) + Consulta por Matrícula ou VIN via MatriculAZ API</p>
+  </header>
+
+  <!-- Integração API MatriculAZ (Matrícula & VIN) -->
+  <section class="vehicle-panel">
+    <h2>1. Identificar Veículo por Matrícula ou VIN (API MatriculAZ)</h2>
+    <small>Introduza uma matrícula portuguesa (ex: <strong>AA-00-AA</strong>) ou um número de quadro VIN de 17 caracteres.</small>
+    <div class="query-form">
+      <select id="searchType" class="search-type-select" onchange="atualizarModoInput()">
+        <option value="auto">Auto (Matrícula / VIN)</option>
+        <option value="plate">Matrícula</option>
+        <option value="vin">VIN (Chassi)</option>
+      </select>
+
+      <div class="identifier-wrapper">
+        <div id="prefixBadge" class="badge-prefix">PT</div>
+        <input type="text" id="identifierInput" placeholder="AA-00-AA ou VIN (17)" maxlength="17" oninput="detetarTipoAutomatico()" />
+      </div>
+
+      <!-- Pode guardar a sua Bearer API Key no atributo value="" para não ter de colar sempre -->
+      <input type="password" id="matriculazKey" class="api-key-input" placeholder="Bearer API Key do MatriculAZ.pt" value="" />
+      <button class="btn-search" onclick="consultarVeiculo()">Consultar</button>
+    </div>
+    <div id="vehicleResult" class="vehicle-result"></div>
+  </section>
+
+  <!-- Métricas da Rota -->
+  <div class="metrics">
+    <div class="metric-box">
+      <span>Distância</span>
+      <strong id="dist">~15,5 km</strong>
+    </div>
+    <div class="metric-box">
+      <span>Tempo Estimado</span>
+      <strong id="time">18 – 22 min</strong>
+    </div>
+    <div class="metric-box">
+      <span>Supercharger Loulé</span>
+      <strong>16 Postos (250 kW)</strong>
+    </div>
+    <div class="metric-box">
+      <span>Loja Celeiro</span>
+      <strong>Piso 0 (Loja 0.47)</strong>
+    </div>
+  </div>
+
+  <!-- Mapa OpenStreetMap (Zero API Keys) -->
+  <div id="map"></div>
+
+  <div class="content">
+    <h2>2. Itinerário e Chegada</h2>
+    <ul class="steps">
+      <li><strong>Partida — Hotel Atismar (Quarteira):</strong> Siga para norte pela N396 em direção a Loulé / Almancil.</li>
+      <li><strong>Ligação — N125 ou A22:</strong> Siga pela N125 (Almancil) ou apanhe a A22 (Saída 13 — Loulé / MAR Shopping).</li>
+      <li><strong>Carregamento — Tesla Supercharger:</strong> Parque exterior do MAR Shopping Algarve (Av. Algarve 3).</li>
+      <li class="celeiro"><strong>A pé (3 min) — Celeiro MAR Shopping:</strong> Piso 0, Loja 0.47 (aberto todos os dias das 10h00 às 23h00).</li>
+    </ul>
+
+    <div class="actions">
+      <a class="btn-nav btn-gmaps" href="https://google.com" target="_blank" rel="noopener">Abrir GPS no Google Maps</a>
+      <a class="btn-nav btn-waze" href="https://waze.com" target="_blank" rel="noopener">Abrir GPS no Waze</a>
+    </div>
+  </div>
+</div>
+
+<!-- Leaflet JS (Sem API Key) -->
+<script src="https://unpkg.com"></script>
+<script>
+  // --- 1. CONFIGURAÇÃO DO MAPA GRATUITO (OPENSTREETMAP + OSRM) ---
+  const hotelAtismar = [37.0663, -8.0988];
+  const teslaSupercharger = [37.0984, -7.9972];
+  const celeiroMarShopping = [37.0998, -7.9961];
+
+  const map = L.map('map').setView([37.083, -8.048], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  L.marker(hotelAtismar).addTo(map).bindPopup('<b>Partida:</b> Hotel Atismar (Quarteira)');
+  L.marker(teslaSupercharger).addTo(map).bindPopup('<b>Carregamento:</b> Tesla Supercharger (16 postos)');
+  L.marker(celeiroMarShopping).addTo(map).bindPopup('<b>Loja Celeiro:</b> MAR Shopping Algarve, Piso 0 (Loja 0.47)');
+
+  fetch(`https://project-osrm.org{hotelAtismar[1]},${hotelAtismar[0]};${teslaSupercharger[1]},${teslaSupercharger[0]}?overview=full&geometries=geojson`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.routes && data.routes.length) {
+        const route = data.routes[0];
+        const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+        const line = L.polyline(coords, { color: '#e82127', weight: 5 }).addTo(map);
+        map.fitBounds(line.getBounds(), { padding: [40, 40] });
